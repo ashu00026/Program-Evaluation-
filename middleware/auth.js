@@ -9,21 +9,33 @@ const {
 } = require("../model/schema");
 const { BadRequestError } = require("../errors");
 const bcrypt = require("bcryptjs");
+const { verifyAndRun } = require("../utils/verifyToken");
+
+const PASSWORDS_RECORD_ID = "63d8ff2a763e582eb05f6bd8";
+const getPasswordsRecord = async () => {
+  let record = await passwordsDatabase
+    .findOne({ _id: PASSWORDS_RECORD_ID })
+    .catch(() => null);
+  if (!record) record = await passwordsDatabase.findOne({});
+  return record;
+};
 
 const authenticationMiddleware = async (req, res, next) => {
   console.log("auth!!!!");
-  console.log(req.body);
-  // console.log(req)
-  console.log(req.headers);
+  // GET requests (and malformed bodies) have no JSON body
+  if (!req.body || typeof req.body !== "object") req.body = {};
 
   if (!req.body.isRegistered) {
     console.log("register request!");
     next();
   } else {
     const authHeader = req.headers.authorization;
-    const { theUser, thePassword, email } = req.body;
-    if (!theUser || !thePassword) {
-      throw new BadRequestError("Please provide email and password");
+    const { theUser, thePassword } = req.body;
+    const email = String(req.body.email || "").trim();
+    if (!theUser || !thePassword || !email) {
+      throw new BadRequestError("Please provide email, password and user type");
+    } else if (!["staff", "student", "admin"].includes(theUser)) {
+      throw new BadRequestError("Please select a valid user type");
     } else {
       let token = "";
       const username = theUser;
@@ -39,7 +51,8 @@ const authenticationMiddleware = async (req, res, next) => {
         console.log(token);
       }
       try {
-        const decoded = jwt.verify(
+        await verifyAndRun(
+          res,
           token,
           process.env.JWT_SECRET,
           async function (err, decoded) {
@@ -63,9 +76,12 @@ const authenticationMiddleware = async (req, res, next) => {
                 });
               }else{
                 console.log("*****")
-                const passwordsRecord = await passwordsDatabase.findOne({
-                _id: "63d8ff2a763e582eb05f6bd8",
-              });
+                const passwordsRecord = await getPasswordsRecord();
+              if (!passwordsRecord) {
+                return res.status(500).json({
+                  msg: "Role passwords are not configured. Run `npm run seed` on the backend.",
+                });
+              }
               if (username == "staff") {
                 // console.log(password)
                 console.log(thePassword);
@@ -194,10 +210,12 @@ const authenticationMiddleware = async (req, res, next) => {
               
               
             }
-          }
+          },
+          { fallback: false }
         );
       } catch (error) {
-        throw new UnauthenticatedError("Not authorized to access this route");
+        console.log(error);
+        if (!res.headersSent) throw error;
       }
     }
   }

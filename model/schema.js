@@ -103,7 +103,7 @@ const staffSchema = new mongoose.Schema({
   },
   department: {
     type: String,
-    reqired: [true, "please provide the depatment details"],
+    required: [true, "please provide the department details"],
   },
   // department:{
   //     type:String,
@@ -137,7 +137,7 @@ const adminSchema = new mongoose.Schema({
   },
   department: {
     type: String,
-    reqired: [true, "please provide the depatment details"],
+    required: [true, "please provide the department details"],
   },
   // department:{
   //     type:String,
